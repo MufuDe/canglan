@@ -15,9 +15,9 @@ struct AboutSettingsPane: View {
         URL(string: "https://github.com/jordanbaird/Ice")!
     }
 
-    private var donateURL: URL {
+    private var sourceURL: URL {
         // swiftlint:disable:next force_unwrapping
-        URL(string: "https://icemenubar.app/Donate")!
+        URL(string: "https://github.com/MufuDe/canglan")!
     }
 
     var body: some View {
@@ -30,8 +30,8 @@ struct AboutSettingsPane: View {
                     Button("原项目主页") {
                         openURL(upstreamURL)
                     }
-                    Button("支持原作者") {
-                        openURL(donateURL)
+                    Button("本程序源码") {
+                        openURL(sourceURL)
                     }
                     Spacer(minLength: 0)
                     Button("退出藏栏") {

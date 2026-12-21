@@ -1,15 +1,17 @@
 {
   "images" : [
     {
+      "filename" : "IceCubeStroke.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
-      "filename" : "IceCubeStroke.png",
+      "filename" : "IceCubeStroke@2x.png",
       "idiom" : "universal",
       "scale" : "2x"
     },
     {
+      "filename" : "IceCubeStroke@3x.png",
       "idiom" : "universal",
       "scale" : "3x"
     }

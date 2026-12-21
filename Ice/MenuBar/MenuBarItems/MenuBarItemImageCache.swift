@@ -306,6 +306,11 @@ final class MenuBarItemImageCache: ObservableObject {
 
         for section in MenuBarSection.Name.allCases {
             for item in appState.itemManager.itemCache[section] {
+                // 宽 1pt 左右的是分区控制条/分隔项，画出来只会是个空壳，直接跳过
+                guard item.frame.width >= 8 else {
+                    continue
+                }
+
                 let key = Self.sourceKey(for: item)
                 var badge: Int?
                 if let key {

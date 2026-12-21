@@ -306,8 +306,9 @@ final class MenuBarItemImageCache: ObservableObject {
 
         for section in MenuBarSection.Name.allCases {
             for item in appState.itemManager.itemCache[section] {
-                // 宽 1pt 左右的是分区控制条/分隔项，画出来只会是个空壳，直接跳过
-                guard item.frame.width >= 8 else {
+                // 宽 1pt 左右的是分区控制条/分隔项；宽到几千 pt 的是藏栏自己的
+                // HItem/AHItem 边界条。两者画出来都只会是个空壳，直接跳过。
+                guard item.frame.width >= 8, item.frame.width <= 400 else {
                     continue
                 }
 
@@ -324,8 +325,11 @@ final class MenuBarItemImageCache: ObservableObject {
                 if let source = Self.fallbackImage(for: item) {
                     // 有可用图标：画图标（必要时加序号角标）
                     rendered = Self.render(image: source, height: thickness, badge: badge)
-                } else if let label = Self.labelText(for: item) {
+                } else if var label = Self.labelText(for: item) {
                     // 没有图标但有名字：画一个带名字的小胶囊，别留空壳
+                    if let badge {
+                        label += " \(badge)"
+                    }
                     rendered = Self.render(label: label, height: thickness)
                 } else {
                     // 既没有图标也没有名字（分隔符之类）：不画
@@ -376,7 +380,14 @@ final class MenuBarItemImageCache: ObservableObject {
         if item.info.namespace == .ice {
             return NSApp.applicationIconImage
         }
+        // 输入法菜单：系统给的 App 图标是个灰格子，看着像没图标
+        if item.ownerName == "TextInputMenuAgent" {
+            if let symbol = NSImage(systemSymbolName: "keyboard", accessibilityDescription: item.displayName) {
+                return tintedWhite(symbol)
+            }
+        }
         if isSystemModule(item) {
+            // 系统模块优先用按模块名挑的符号，这比"控制中心"那个通用图标清楚得多
             return systemSymbol(for: item)
         }
         if let app = item.owningApplication, let icon = app.icon {
@@ -385,25 +396,32 @@ final class MenuBarItemImageCache: ObservableObject {
         return systemSymbol(for: item)
     }
 
-    /// 系统模块 → 系统符号。
+    /// 系统模块 → 系统符号。名称取自窗口名（BentoBox / Clock / Sound…），
+    /// 因为这类项的 AX 标题通常是空的。
     private static func systemSymbol(for item: MenuBarItem) -> NSImage? {
-        let title = item.info.title.lowercased()
+        let rawName = (item.title ?? item.info.title).lowercased()
         let symbolName: String?
-        switch title {
-        case "clock":
+        switch rawName {
+        case "clock", "time":
             symbolName = "clock"
         case "bentobox", "control center":
             symbolName = "switch.2"
+        case "sound", "volume":
+            symbolName = "speaker.wave.2"
+        case "audiovideomodule", "audio":
+            symbolName = "play.circle"
+        case "nowplaying", "music":
+            symbolName = "music.note"
+        case "focusmodes", "focus":
+            symbolName = "moon"
         case "siri":
             symbolName = "circle.hexagongrid.fill"
-        case "audiovideomodule", "nowplaying":
-            symbolName = "play.circle"
-        case "battery":
-            symbolName = "battery.100"
         case "wifi", "airport":
             symbolName = "wifi"
         case "bluetooth":
             symbolName = "dot.radiowaves.right"
+        case "battery":
+            symbolName = "battery.100"
         default:
             symbolName = nil
         }
@@ -429,10 +447,13 @@ final class MenuBarItemImageCache: ObservableObject {
         return tinted
     }
 
-    /// 给没有图标的项用的文字标签。
+    /// 给没有图标的项用的文字标签。窗口名比 AX 标题更靠谱。
     private static func labelText(for item: MenuBarItem) -> String? {
-        let candidates = [item.info.title, item.displayName]
+        let candidates: [String?] = [item.title, item.info.title, item.displayName]
         for candidate in candidates {
+            guard let candidate else {
+                continue
+            }
             let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty, trimmed.lowercased() != "unknown" else {
                 continue

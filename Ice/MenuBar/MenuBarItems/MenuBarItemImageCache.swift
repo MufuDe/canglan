@@ -405,7 +405,23 @@ final class MenuBarItemImageCache: ObservableObject {
         guard let symbolName else {
             return nil
         }
-        return NSImage(systemSymbolName: symbolName, accessibilityDescription: item.displayName)
+        guard let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: item.displayName) else {
+            return nil
+        }
+        return tintedWhite(symbol)
+    }
+
+    /// 系统符号默认是黑色，菜单栏布局条底色偏深，统一染成白色。
+    private static func tintedWhite(_ image: NSImage) -> NSImage {
+        let size = image.size
+        let tinted = NSImage(size: size)
+        tinted.lockFocus()
+        image.draw(in: CGRect(origin: .zero, size: size))
+        NSColor.white.set()
+        CGRect(origin: .zero, size: size).fill(using: .sourceIn)
+        tinted.unlockFocus()
+        tinted.isTemplate = false
+        return tinted
     }
 
     /// 给没有图标的项用的文字标签。

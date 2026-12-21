@@ -289,18 +289,46 @@ final class MenuBarItemImageCache: ObservableObject {
         }
 
         let screen = NSScreen.main
-        let scale = screen?.backingScaleFactor ?? 2
-        let thickness = NSStatusBar.system.thickness * scale
+        let thickness = NSStatusBar.system.thickness * (screen?.backingScaleFactor ?? 2)
 
+        // 先统计：同一来源出现多次时，要给图标加序号，避免看起来一模一样
+        var totals = [String: Int]()
+        for section in MenuBarSection.Name.allCases {
+            for item in appState.itemManager.itemCache[section] {
+                if let key = Self.sourceKey(for: item) {
+                    totals[key, default: 0] += 1
+                }
+            }
+        }
+
+        var seen = [String: Int]()
         var newImages = [MenuBarItemInfo: CGImage]()
 
         for section in MenuBarSection.Name.allCases {
             for item in appState.itemManager.itemCache[section] {
-                guard let source = Self.fallbackImage(for: item) else {
-                    continue
+                let key = Self.sourceKey(for: item)
+                var badge: Int?
+                if let key {
+                    seen[key, default: 0] += 1
+                    if (totals[key] ?? 0) > 1 {
+                        badge = seen[key]
+                    }
                 }
-                if let cgImage = Self.render(image: source, height: thickness) {
-                    newImages[item.info] = cgImage
+
+                let rendered: CGImage?
+                if let source = Self.fallbackImage(for: item) {
+                    // 有可用图标：画图标（必要时加序号角标）
+                    rendered = Self.render(image: source, height: thickness, badge: badge)
+                } else if let label = Self.labelText(for: item) {
+                    // 没有图标但有名字：画一个带名字的小胶囊，别留空壳
+                    rendered = Self.render(label: label, height: thickness)
+                } else {
+                    // 既没有图标也没有名字（分隔符之类）：不画
+                    rendered = nil
+                }
+
+                if let rendered {
+                    newImages[item.info] = rendered
                 }
             }
         }
@@ -310,31 +338,95 @@ final class MenuBarItemImageCache: ObservableObject {
         self.images = newImages
     }
 
-    /// 为一个菜单栏图标挑选替代用的图。
+    /// 判断两个图标是否「同源」，用于决定要不要加序号。
+    private static func sourceKey(for item: MenuBarItem) -> String? {
+        if item.info.namespace == .ice {
+            return "ice"
+        }
+        if let bundleID = item.owningApplication?.bundleIdentifier {
+            return bundleID
+        }
+        return item.ownerName
+    }
+
+    /// 系统模块没有自己的图标（都属于「控制中心」），按名字挑系统符号。
+    private static func isSystemModule(_ item: MenuBarItem) -> Bool {
+        let systemOwners: Set<String> = [
+            "控制中心", "ControlCenter", "SystemUIServer",
+            "Spotlight", "通知中心", "NotificationCenter",
+            "Window Server", "WindowManager",
+        ]
+        if let name = item.ownerName, systemOwners.contains(name) {
+            return true
+        }
+        if let bundleID = item.owningApplication?.bundleIdentifier,
+           bundleID.hasPrefix("com.apple.controlcenter") || bundleID == "com.apple.systemuiserver" {
+            return true
+        }
+        return false
+    }
+
+    /// 为一个菜单栏图标挑选替代用的图；返回 nil 表示该用文字标签。
     private static func fallbackImage(for item: MenuBarItem) -> NSImage? {
         if item.info.namespace == .ice {
             return NSApp.applicationIconImage
         }
+        if isSystemModule(item) {
+            return systemSymbol(for: item)
+        }
         if let app = item.owningApplication, let icon = app.icon {
             return icon
         }
-        let symbolName: String
-        switch item.info.title.lowercased() {
-        case "clock":
-            symbolName = "clock"
-        case "siri":
-            symbolName = "circle.hexagongrid.fill"
-        case "control center":
-            symbolName = "switch.2"
-        default:
-            symbolName = "app.dashed"
-        }
-        return NSImage(systemSymbolName: symbolName, accessibilityDescription: item.displayName)
-            ?? NSImage(systemSymbolName: "app.dashed", accessibilityDescription: nil)
+        return systemSymbol(for: item)
     }
 
-    /// 把 NSImage 按目标高度渲染成 CGImage。
-    private static func render(image: NSImage, height: CGFloat) -> CGImage? {
+    /// 系统模块 → 系统符号。
+    private static func systemSymbol(for item: MenuBarItem) -> NSImage? {
+        let title = item.info.title.lowercased()
+        let symbolName: String?
+        switch title {
+        case "clock":
+            symbolName = "clock"
+        case "bentobox", "control center":
+            symbolName = "switch.2"
+        case "siri":
+            symbolName = "circle.hexagongrid.fill"
+        case "audiovideomodule", "nowplaying":
+            symbolName = "play.circle"
+        case "battery":
+            symbolName = "battery.100"
+        case "wifi", "airport":
+            symbolName = "wifi"
+        case "bluetooth":
+            symbolName = "dot.radiowaves.right"
+        default:
+            symbolName = nil
+        }
+        guard let symbolName else {
+            return nil
+        }
+        return NSImage(systemSymbolName: symbolName, accessibilityDescription: item.displayName)
+    }
+
+    /// 给没有图标的项用的文字标签。
+    private static func labelText(for item: MenuBarItem) -> String? {
+        let candidates = [item.info.title, item.displayName]
+        for candidate in candidates {
+            let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed.lowercased() != "unknown" else {
+                continue
+            }
+            // 分隔符、占位项没有可读名字
+            guard trimmed.count > 1 else {
+                continue
+            }
+            return trimmed
+        }
+        return nil
+    }
+
+    /// 把 NSImage 按目标高度渲染成 CGImage，可选在右下角叠加序号角标。
+    private static func render(image: NSImage, height: CGFloat, badge: Int? = nil) -> CGImage? {
         let targetHeight = max(height, 1)
         let size = image.size
         guard size.width > 0, size.height > 0 else {
@@ -359,8 +451,98 @@ final class MenuBarItemImageCache: ObservableObject {
         let previous = NSGraphicsContext.current
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
         image.draw(in: CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight))
-        NSGraphicsContext.current = previous
 
+        if let badge {
+            drawBadge(badge, in: CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight),
+                      scale: targetHeight / NSStatusBar.system.thickness)
+        }
+
+        NSGraphicsContext.current = previous
+        return ctx.makeImage()
+    }
+
+    /// 在右下角画一个小圆，里面写序号。
+    private static func drawBadge(_ number: Int, in rect: CGRect, scale: CGFloat) {
+        let diameter = max(9 * scale, rect.height * 0.5)
+        let badgeRect = CGRect(
+            x: rect.maxX - diameter,
+            y: rect.minY,
+            width: diameter,
+            height: diameter
+        )
+        let circle = NSBezierPath(ovalIn: badgeRect)
+        NSColor(white: 0.15, alpha: 0.92).setFill()
+        circle.fill()
+
+        let text = "\(number)" as NSString
+        let fontSize = diameter * 0.66
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: fontSize, weight: .bold),
+            .foregroundColor: NSColor.white,
+        ]
+        let textSize = text.size(withAttributes: attributes)
+        text.draw(
+            at: CGPoint(
+                x: badgeRect.midX - textSize.width / 2,
+                y: badgeRect.midY - textSize.height / 2
+            ),
+            withAttributes: attributes
+        )
+    }
+
+    /// 把文字画成一个圆角胶囊，用于没有图标的项。
+    private static func render(label: String, height: CGFloat) -> CGImage? {
+        let targetHeight = max(height, 1)
+        let fontSize = targetHeight * 0.48
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: fontSize, weight: .medium),
+            .foregroundColor: NSColor.white,
+        ]
+        let text = label as NSString
+        var textSize = text.size(withAttributes: attributes)
+        let paddingX = targetHeight * 0.3
+        let targetWidth = min(textSize.width + paddingX * 2, targetHeight * 5)
+        if textSize.width + paddingX * 2 > targetWidth {
+            textSize.width = targetWidth - paddingX * 2
+        }
+
+        guard let ctx = CGContext(
+            data: nil,
+            width: Int(targetWidth),
+            height: Int(targetHeight),
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return nil
+        }
+
+        let previous = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+
+        let pill = NSBezierPath(
+            roundedRect: CGRect(x: 0, y: targetHeight * 0.1, width: targetWidth, height: targetHeight * 0.8),
+            xRadius: targetHeight * 0.25,
+            yRadius: targetHeight * 0.25
+        )
+        NSColor(white: 0.1, alpha: 0.55).setFill()
+        pill.fill()
+
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        paragraph.alignment = .center
+        var drawAttributes = attributes
+        drawAttributes[.paragraphStyle] = paragraph
+        let drawRect = CGRect(
+            x: paddingX / 2,
+            y: (targetHeight - textSize.height) / 2,
+            width: targetWidth - paddingX,
+            height: textSize.height
+        )
+        text.draw(in: drawRect, withAttributes: drawAttributes)
+
+        NSGraphicsContext.current = previous
         return ctx.makeImage()
     }
 }

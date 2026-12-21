@@ -10,11 +10,6 @@ import SwiftUI
 struct AboutSettingsPane: View {
     @Environment(\.openURL) private var openURL
 
-    private var upstreamURL: URL {
-        // swiftlint:disable:next force_unwrapping
-        URL(string: "https://github.com/jordanbaird/Ice")!
-    }
-
     private var sourceURL: URL {
         // swiftlint:disable:next force_unwrapping
         URL(string: "https://github.com/MufuDe/canglan")!
@@ -27,9 +22,6 @@ struct AboutSettingsPane: View {
                 Divider()
                 credits
                 HStack(spacing: 8) {
-                    Button("原项目主页") {
-                        openURL(upstreamURL)
-                    }
                     Button("本程序源码") {
                         openURL(sourceURL)
                     }

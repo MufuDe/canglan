@@ -42,7 +42,7 @@ struct AdvancedSettingsPane: View {
                 showOnHoverDelaySlider
                 tempShowIntervalSlider
             }
-            IceSection("Permissions") {
+            IceSection("权限") {
                 allPermissions
             }
         }

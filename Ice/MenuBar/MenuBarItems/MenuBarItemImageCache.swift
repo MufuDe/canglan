@@ -57,17 +57,25 @@ final class MenuBarItemImageCache: ObservableObject {
                     appState.itemManager.$itemCache.removeDuplicates().mapToVoid()
                 )
             )
+            .merge(with: NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).mapToVoid())
             .throttle(for: 0.5, scheduler: DispatchQueue.main, latest: false)
             .sink { [weak self] in
                 guard let self else {
                     return
                 }
-                Task.detached {
-                    if ScreenCapture.cachedCheckPermissions() {
-                        await self.updateCache()
-                    } else {
-                        // 藏栏：本版不申请屏幕录制权限，改用各图标所属 App 的图标代替截屏
-                        await self.updateFallbackImages()
+                // 藏栏：只在设置窗可见（也就是用户正在看「菜单栏布局」）时才截屏。
+                // 否则 macOS 会在菜单栏常驻"正在录制屏幕"指示，而且白白耗电。
+                Task { @MainActor [weak appState] in
+                    guard appState?.settingsWindow?.isVisible == true else {
+                        return
+                    }
+                    Task.detached {
+                        if ScreenCapture.cachedCheckPermissions() {
+                            await self.updateCache()
+                        } else {
+                            // 藏栏：没有屏幕录制权限时，改用各图标所属 App 的图标代替截屏
+                            await self.updateFallbackImages()
+                        }
                     }
                 }
             }

@@ -37,10 +37,11 @@ final class PermissionsManager: ObservableObject {
         self.appState = appState
         self.accessibilityPermission = AccessibilityPermission()
         self.screenRecordingPermission = ScreenRecordingPermission()
-        // Ice Lite：只申请「辅助功能」。屏幕录制仅用于外观遮罩与图标截图，
-        // 相关功能已移除，因此不再申请。
+        // 「辅助功能」用来搬运菜单栏图标；「屏幕录制」只用来抓取图标缩略图。
+        // 后者不是必需的：没有它时布局页退回用 App 图标显示。
         self.allPermissions = [
             accessibilityPermission,
+            screenRecordingPermission,
         ]
         configureCancellables()
     }
@@ -48,8 +49,10 @@ final class PermissionsManager: ObservableObject {
     private func configureCancellables() {
         var c = Set<AnyCancellable>()
 
-        accessibilityPermission.$hasPermission
-        .mapToVoid()
+        Publishers.Merge(
+            accessibilityPermission.$hasPermission.mapToVoid(),
+            screenRecordingPermission.$hasPermission.mapToVoid()
+        )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] in
             guard let self else {

@@ -140,10 +140,10 @@ final class AccessibilityPermission: Permission {
 final class ScreenRecordingPermission: Permission {
     init() {
         super.init(
-            title: "Screen Recording",
+            title: "屏幕录制",
             details: [
-                "Edit the menu bar's appearance.",
-                "Display images of individual menu bar items.",
+                "抓取菜单栏图标的真实外观。",
+                "仅用于「菜单栏布局」里显示图标缩略图。",
             ],
             isRequired: false,
             settingsURL: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"),

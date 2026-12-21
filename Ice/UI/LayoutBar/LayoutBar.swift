@@ -54,7 +54,7 @@ struct LayoutBar: View {
     @ViewBuilder
     private var conditionalBody: some View {
         if imageCache.cacheFailed(for: section.name) {
-            Text("Unable to display menu bar items")
+            Text("无法读取菜单栏图标")
                 .foregroundStyle(menuBarManager.averageColorInfo?.color.brightness ?? 0 > 0.67 ? .black : .white)
         } else {
             Representable(appState: appState, section: section, spacing: spacing)

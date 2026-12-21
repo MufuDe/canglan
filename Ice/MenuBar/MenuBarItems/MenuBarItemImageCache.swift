@@ -65,6 +65,9 @@ final class MenuBarItemImageCache: ObservableObject {
                 Task.detached {
                     if ScreenCapture.cachedCheckPermissions() {
                         await self.updateCache()
+                    } else {
+                        // 藏栏：本版不申请屏幕录制权限，改用各图标所属 App 的图标代替截屏
+                        await self.updateFallbackImages()
                     }
                 }
             }
@@ -83,9 +86,6 @@ final class MenuBarItemImageCache: ObservableObject {
     /// the given section.
     @MainActor
     func cacheFailed(for section: MenuBarSection.Name) -> Bool {
-        guard ScreenCapture.cachedCheckPermissions() else {
-            return true
-        }
         let items = appState?.itemManager.itemCache[section] ?? []
         guard !items.isEmpty else {
             return false
@@ -278,6 +278,90 @@ final class MenuBarItemImageCache: ObservableObject {
         }
 
         await updateCache(sections: sectionsNeedingDisplay)
+    }
+
+    /// 不支持屏幕录制权限时的替代方案：用每个图标所属 App 的图标渲染，
+    /// 保证「菜单栏布局」页仍能看见上下分区并拖动排序。
+    @MainActor
+    private func updateFallbackImages() {
+        guard let appState else {
+            return
+        }
+
+        let screen = NSScreen.main
+        let scale = screen?.backingScaleFactor ?? 2
+        let thickness = NSStatusBar.system.thickness * scale
+
+        var newImages = [MenuBarItemInfo: CGImage]()
+
+        for section in MenuBarSection.Name.allCases {
+            for item in appState.itemManager.itemCache[section] {
+                guard let source = Self.fallbackImage(for: item) else {
+                    continue
+                }
+                if let cgImage = Self.render(image: source, height: thickness) {
+                    newImages[item.info] = cgImage
+                }
+            }
+        }
+
+        self.screen = screen
+        self.menuBarHeight = NSStatusBar.system.thickness
+        self.images = newImages
+    }
+
+    /// 为一个菜单栏图标挑选替代用的图。
+    private static func fallbackImage(for item: MenuBarItem) -> NSImage? {
+        if item.info.namespace == .ice {
+            return NSApp.applicationIconImage
+        }
+        if let app = item.owningApplication, let icon = app.icon {
+            return icon
+        }
+        let symbolName: String
+        switch item.info.title.lowercased() {
+        case "clock":
+            symbolName = "clock"
+        case "siri":
+            symbolName = "circle.hexagongrid.fill"
+        case "control center":
+            symbolName = "switch.2"
+        default:
+            symbolName = "app.dashed"
+        }
+        return NSImage(systemSymbolName: symbolName, accessibilityDescription: item.displayName)
+            ?? NSImage(systemSymbolName: "app.dashed", accessibilityDescription: nil)
+    }
+
+    /// 把 NSImage 按目标高度渲染成 CGImage。
+    private static func render(image: NSImage, height: CGFloat) -> CGImage? {
+        let targetHeight = max(height, 1)
+        let size = image.size
+        guard size.width > 0, size.height > 0 else {
+            return nil
+        }
+        let ratio = size.width / size.height
+        let targetWidth = (targetHeight * ratio).rounded()
+
+        guard let ctx = CGContext(
+            data: nil,
+            width: Int(targetWidth),
+            height: Int(targetHeight),
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return nil
+        }
+
+        ctx.interpolationQuality = .high
+        let previous = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        image.draw(in: CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight))
+        NSGraphicsContext.current = previous
+
+        return ctx.makeImage()
     }
 }
 

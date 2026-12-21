@@ -9,9 +9,7 @@ struct MenuBarLayoutSettingsPane: View {
     @EnvironmentObject var appState: AppState
 
     var body: some View {
-        if !ScreenCapture.cachedCheckPermissions() {
-            missingScreenRecordingPermission
-        } else if appState.menuBarManager.isMenuBarHiddenBySystemUserDefaults {
+        if appState.menuBarManager.isMenuBarHiddenBySystemUserDefaults {
             cannotArrange
         } else {
             IceForm(alignment: .leading, spacing: 20) {
@@ -54,21 +52,6 @@ struct MenuBarLayoutSettingsPane: View {
         Text("菜单栏被设为自动隐藏时，无法调整图标")
             .font(.title3)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-    }
-
-    @ViewBuilder
-    private var missingScreenRecordingPermission: some View {
-        VStack {
-            Text("调整布局需要「辅助功能」权限")
-                .font(.title2)
-
-            Button {
-                appState.navigationState.settingsNavigationIdentifier = .advanced
-            } label: {
-                Text("前往高级设置")
-            }
-            .buttonStyle(.link)
-        }
     }
 
     @ViewBuilder

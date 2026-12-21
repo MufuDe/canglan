@@ -327,7 +327,7 @@ private struct IceBarContentView: View {
             Text("Ice cannot display menu bar items for automatically hidden menu bars")
                 .padding(.horizontal, 10)
         } else if imageCache.cacheFailed(for: section) {
-            Text("Unable to display menu bar items")
+            Text("无法读取菜单栏图标")
                 .padding(.horizontal, 10)
         } else {
             ScrollView(.horizontal) {

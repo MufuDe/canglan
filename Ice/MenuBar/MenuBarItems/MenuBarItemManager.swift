@@ -436,23 +436,23 @@ extension MenuBarItemManager {
             case .couldNotComplete:
                 "Could not complete event operation for \"\(item.displayName)\""
             case .eventCreationFailure:
-                "Failed to create event for \"\(item.displayName)\""
+                "「\(item.displayName)」的事件创建失败"
             case .invalidAppState:
-                "Invalid app state for \"\(item.displayName)\""
+                "「\(item.displayName)」的应用状态异常"
             case .invalidEventSource:
-                "Invalid event source for \"\(item.displayName)\""
+                "「\(item.displayName)」的事件来源无效"
             case .invalidCursorLocation:
-                "Invalid cursor location for \"\(item.displayName)\""
+                "「\(item.displayName)」的鼠标位置无效"
             case .invalidItem:
-                "\"\(item.displayName)\" is invalid"
+                "「\(item.displayName)」无效"
             case .notMovable:
-                "\"\(item.displayName)\" is not movable"
+                "「\(item.displayName)」无法移动"
             case .eventOperationTimeout:
-                "Event operation timed out for \"\(item.displayName)\""
+                "「\(item.displayName)」操作超时"
             case .frameCheckTimeout:
-                "Frame check timed out for \"\(item.displayName)\""
+                "「\(item.displayName)」位置检测超时"
             case .otherTimeout:
-                "Operation timed out for \"\(item.displayName)\""
+                "「\(item.displayName)」操作超时"
             }
         }
 
@@ -471,7 +471,7 @@ extension MenuBarItemManager {
 
         /// Suggestion for recovery from the error.
         var recoverySuggestion: String? {
-            "Please try again. If the error persists, please file a bug report."
+            "请重试一次。如果一直失败，多半是这个 App 卡住了，重启它再试。"
         }
     }
 }

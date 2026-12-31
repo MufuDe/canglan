@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        // 启动后一天一次静默检查更新（失败不打扰）。
+        AppUpdater.shared.autoCheckIfDue()
+
         // Dismiss the windows.
         appState.dismissSettingsWindow()
         appState.dismissPermissionsWindow()
